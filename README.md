@@ -1,16 +1,24 @@
-# 🎬 Watch Later
+# 🎬 Watch Later — Smart YouTube Knowledge Dashboard
 
-A mobile-responsive YouTube "Watch Later" web app built with Next.js 14 (App Router), Supabase, and Tailwind CSS.
+A mobile-responsive Next.js 14 dashboard that saves YouTube videos, auto-summarizes them with AI, and lets you ask questions about what you've watched. Ships with a Chrome extension that auto-saves every video you open.
 
 ## Features
 
-- Paste any YouTube link to save it
-- Auto-extracts thumbnails
-- Card grid (1 col mobile, 2 tablet, 3 desktop)
-- Click to watch in a new tab
-- Delete with one tap
-- Duplicate detection with friendly error
-- Loading skeletons + empty state
+- Paste a YouTube URL or let the Chrome extension auto-save while you browse
+- Card grid with responsive layout (1/2/3 cols)
+- AI-generated 3-sentence summaries, key takeaways, and tags via OpenRouter
+- Per-video Q&A panel — ask anything and answers persist in Supabase
+- Full-text search across titles, summaries, and tags (client-side, debounced)
+- Status filters: All / Summarized / Downloaded
+- Status badges on every card
+
+## Tech stack
+
+- Next.js 14 (App Router) + TypeScript
+- Supabase (Postgres + REST)
+- Tailwind CSS
+- OpenRouter (`anthropic/claude-3-haiku`) for summaries and Q&A
+- Chrome Extension (Manifest V3) for auto-save
 
 ## Setup
 
@@ -20,30 +28,31 @@ A mobile-responsive YouTube "Watch Later" web app built with Next.js 14 (App Rou
 npm install
 ```
 
-### 2. Create a Supabase project
+### 2. Supabase — fresh project
 
-Go to https://supabase.com and create a new project named `watch-later`.
+Run `supabase/schema.sql` in the SQL editor (creates the `videos` table and RLS policies).
 
-In the SQL Editor, run the script at `supabase/schema.sql` to create the `videos` table and RLS policies.
+### 3. Supabase — smart dashboard upgrade (additive)
 
-### 3. Configure environment variables
+Run `supabase/migration_smart_dashboard.sql` in the SQL editor. This is additive and safe to run on an existing `videos` table — it adds `status`, `summary`, `tags`, `ai_notes`, `transcript`, `download_url`, `video_id`, creates the `questions` table, and adds the update policy the API routes need.
 
-Copy `.env.local.example` to `.env.local` and fill in your Supabase credentials:
+### 4. Environment variables
+
+Copy `.env.local.example` → `.env.local`:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+OPENROUTER_API_KEY=your_openrouter_key
 ```
 
-You can find these in Supabase → Project Settings → API.
+`OPENROUTER_API_KEY` is **server-side only** (no `NEXT_PUBLIC_` prefix) — all AI calls go through `/api/summarize` and `/api/ask`.
 
-### 4. Run locally
+### 5. Run locally
 
 ```bash
 npm run dev
 ```
-
-Open http://localhost:3000
 
 ## Deploy to Vercel
 
@@ -51,32 +60,66 @@ Open http://localhost:3000
 npx vercel
 ```
 
-Add the same environment variables in the Vercel project dashboard, then:
+Add all three env vars in the Vercel dashboard (including `OPENROUTER_API_KEY`), then:
 
 ```bash
 npx vercel --prod
 ```
 
-## Project Structure
+The `extension/` and `supabase/` folders are listed in `.vercelignore` so they are never built.
+
+## Chrome extension
+
+See `extension/README.md` for setup. Quick version:
+
+1. Edit `extension/content.js` and `extension/popup.js` — fill in `SUPABASE_URL`, `SUPABASE_KEY`, and `DASHBOARD_URL`.
+2. Chrome → `chrome://extensions` → enable Developer mode → **Load unpacked** → pick the `extension/` folder.
+3. Open any YouTube video — a toast confirms the save. Click the extension icon for the popup list.
+
+## Project structure
 
 ```
-src/
-├── app/
-│   ├── layout.tsx       # Root layout + metadata
-│   ├── page.tsx         # Main page (fetch + render)
-│   └── globals.css      # Tailwind base styles
-├── components/
-│   ├── AddVideoForm.tsx # URL input + insert
-│   ├── VideoCard.tsx    # Thumbnail card with Watch/Delete
-│   └── VideoGrid.tsx    # Responsive grid + skeleton + empty state
-├── lib/
-│   ├── supabase.ts      # Supabase client
-│   └── youtube.ts       # URL parsing + thumbnail helpers
-└── types/
-    └── video.ts         # Video type definition
+watch-later/
+├── extension/                  # Chrome extension (not deployed)
+│   ├── manifest.json
+│   ├── content.js              # Auto-save on youtube.com/watch
+│   ├── background.js           # SPA-nav re-injection
+│   ├── popup.html / .css / .js # Last-8 list + delete
+│   ├── icons/
+│   └── README.md
+├── supabase/
+│   ├── schema.sql                     # Base schema
+│   └── migration_smart_dashboard.sql  # Additive upgrade
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx
+│   │   ├── page.tsx            # Dashboard: search + filters + grid
+│   │   ├── globals.css
+│   │   └── api/
+│   │       ├── summarize/route.ts
+│   │       └── ask/route.ts
+│   ├── components/
+│   │   ├── AddVideoForm.tsx
+│   │   ├── SearchBar.tsx
+│   │   ├── StatusBadge.tsx
+│   │   ├── VideoCard.tsx       # Summarize/Ask/Delete actions
+│   │   ├── VideoGrid.tsx       # Filters + search
+│   │   ├── AISummaryPanel.tsx
+│   │   └── QAPanel.tsx
+│   ├── lib/
+│   │   ├── supabase.ts
+│   │   ├── youtube.ts
+│   │   └── ai.ts               # OpenRouter calls
+│   └── types/
+│       └── video.ts            # Video + Question types
+├── .env.local.example
+├── .vercelignore
+└── README.md
 ```
 
 ## Notes
 
-- The anon key is safe to expose client-side; RLS policies in `supabase/schema.sql` control access.
-- This app has no auth — all visitors share the same list. Add Supabase Auth and a `user_id` column if you want per-user lists.
+- The anon key is safe client-side; RLS policies in the SQL files control access.
+- The extension uses the anon key directly. Don't publish it to the Chrome Web Store.
+- All AI calls go through Next.js API routes so `OPENROUTER_API_KEY` stays server-side.
+- Existing save/delete flows are unchanged; the upgrade is fully additive.

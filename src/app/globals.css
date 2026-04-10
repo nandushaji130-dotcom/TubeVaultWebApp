@@ -2,9 +2,73 @@
 @tailwind components;
 @tailwind utilities;
 
-html,
-body {
-  background-color: #030712;
-  color: #ffffff;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  :root {
+    /* ── Uber Design System ── */
+
+    /* Surfaces — strict black & white */
+    --background: 0 0% 100%;            /* #ffffff */
+    --foreground: 0 0% 0%;              /* #000000 */
+
+    --card: 0 0% 100%;                  /* #ffffff */
+    --card-foreground: 0 0% 0%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%;
+
+    /* Primary — true black */
+    --primary: 0 0% 0%;                 /* #000000 */
+    --primary-foreground: 0 0% 100%;
+
+    /* Secondary — chip gray */
+    --secondary: 0 0% 93.7%;           /* #efefef */
+    --secondary-foreground: 0 0% 0%;
+
+    --muted: 0 0% 93.7%;              /* #efefef */
+    --muted-foreground: 0 0% 29.4%;    /* #4b4b4b */
+
+    --accent: 0 0% 88.6%;             /* #e2e2e2 hover gray */
+    --accent-foreground: 0 0% 0%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Borders — black, used sparingly */
+    --border: 0 0% 90%;               /* #e5e5e5 — light default */
+    --input: 0 0% 0%;                 /* #000000 — Uber uses black input borders */
+    --ring: 0 0% 0%;
+
+    /* Layout */
+    --radius: 0.5rem;                 /* 8px standard cards */
+    --sidebar-width: 240px;
+    --topbar-height: 56px;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', system-ui, -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    line-height: 1.50;
+  }
+
+  /* Minimal scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: #d4d4d4;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #afafaf;
+  }
 }
